@@ -1,0 +1,60 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:  # allows manual trigger from GitHub UI
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install africastalking pyzk pyinstaller
+
+      - name: Build EXE with PyInstaller
+        run: |
+          pyinstaller `
+            --onefile `
+            --windowed `
+            --name "TengechaAttendance" `
+            --hidden-import africastalking `
+            --hidden-import zk `
+            --hidden-import tkinter `
+            --hidden-import tkinter.ttk `
+            --hidden-import tkinter.messagebox `
+            --hidden-import tkinter.filedialog `
+            --hidden-import requests `
+            --collect-all africastalking `
+            --collect-all zk `
+            tengecha_biometric.py
+
+      - name: Copy support files into dist
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\logs
+          if (Test-Path students.csv) {
+            Copy-Item students.csv dist\students.csv
+          } else {
+            Set-Content dist\students.csv "id,name,parent_phone`n1001,Jane Wanjiku,+254712345678`n1002,John Kamau,+254723456789"
+          }
+          if (Test-Path README.md) {
+            Copy-Item README.md dist\HOW_TO_USE.md
+          }
+
+      - name: Upload EXE as downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TengechaAttendance-Windows
+          path: dist/
+          retention-days: 90
